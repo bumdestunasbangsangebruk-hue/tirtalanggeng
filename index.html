@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tirto Langgeng - Dashboard Lengkap</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.2/papaparse.min.js"></script>
+    <style>
+        :root { --primary: #0060B1; --secondary: #27ae60; --accent: #e67e22; }
+        body { font-family: 'Segoe UI', Arial, sans-serif; background: #f4f7f6; margin: 0; padding: 10px; }
+        .header { background: var(--primary); color: white; padding: 20px; text-align: center; border-radius: 10px; margin-bottom: 15px; }
+        .logo { height: 70px; margin-bottom: 10px; }
+        
+        .card { background: white; padding: 15px; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); margin-bottom: 15px; }
+        input, button { padding: 12px; margin: 5px 0; width: 100%; box-sizing: border-box; border-radius: 6px; border: 1px solid #ccc; font-size: 15px; }
+        
+        /* Input khusus di tabel */
+        .input-tabel { width: 100px; padding: 6px; border: 1px solid var(--primary); border-radius: 4px; font-size: 13px; }
+        .btn-simpan { background: var(--secondary); color: white; border: none; padding: 8px 12px; border-radius: 4px; cursor: pointer; }
+        .btn-export { background: var(--accent); color: white; border: none; font-weight: bold; margin-top: 10px; }
+
+        .table-container { overflow-x: auto; background: white; border-radius: 10px; }
+        table { width: 100%; border-collapse: collapse; font-size: 12px; min-width: 1000px; }
+        th, td { border-bottom: 1px solid #eee; padding: 10px; text-align: left; }
+        th { background: #f8f9fa; color: #333; position: sticky; top: 0; }
+        
+        .status-lunas { color: #27ae60; font-weight: bold; }
+        .status-belum { color: #e74c3c; font-weight: bold; }
+        b { color: #2c3e50; }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <img src="image_916921.png" alt="Logo Tirto Langgeng" class="logo">
+    <h1 style="margin:0;">TIRTO LANGGENG</h1>
+    <p style="margin:5px 0 0;">Manajemen Air Desa - Kendali Penuh Kolektor</p>
+</div>
+
+<div class="card">
+    <strong>1. Langkah Awal:</strong>
+    <input type="file" id="csvFile" accept=".csv">
+    <button onclick="exportCSV()" class="btn-export">📥 Download Laporan Akhir (CSV)</button>
+</div>
+
+<div class="card">
+    <strong>2. Cari Pelanggan:</strong>
+    <input type="text" id="cari" onkeyup="filterTabel()" placeholder="Ketik nama atau nomor rumah...">
+</div>
+
+<div class="card table-container">
+    <table>
+        <thead>
+            <tr>
+                <th>No</th>
+                <th>Konsumen</th>
+                <th>Awal Meter</th>
+                <th>Akhir Meter</th>
+                <th>Jumlah (M³)</th>
+                <th>Tagihan (Rp)</th>
+                <th>Catat Meter Baru</th>
+                <th>Bayar (Rp)</th>
+                <th>Status</th>
+                <th>Aksi</th>
+            </tr>
+        </thead>
+        <tbody id="bodyTabel">
+            <tr><td colspan="10" style="text-align:center; padding: 20px;">Silahkan upload file CSV untuk melihat data pelanggan.</td></tr>
+        </tbody>
+    </table>
+</div>
+
+<script>
+    let globalData = [];
+
+    // Baca CSV
+    document.getElementById('csvFile').addEventListener('change', function(e) {
+        const file = e.target.files[0];
+        Papa.parse(file, {
+            header: true,
+            skipEmptyLines: true,
+            complete: function(results) {
+                globalData = results.data;
+                tampilkanData(globalData);
+            }
+        });
+    });
+
+    // Tampilkan Tabel
+    function tampilkanData(data) {
+        const body = document.getElementById('bodyTabel');
+        body.innerHTML = '';
+        
+        data.forEach((row, index) => {
+            const status = (row["Status"] || "Belum Bayar").trim();
+            const isLunas = status.toLowerCase() === "sudah bayar";
+            
+            body.innerHTML += `
+                <tr>
+                    <td>${row["No"] || ""}</td>
+                    <td><b>${row["Konsumen"] || ""}</b></td>
+                    <td>${row["Awal  Meter"] || "0"}</td>
+                    <td>${row["Akhir Meter"] || "0"}</td>
+                    <td>${row["Jumlah"] || "0"}</td>
+                    <td><b>${parseInt(row["Tagihan"] || 0).toLocaleString('id-ID')}</b></td>
+                    <td>
+                        <input type="number" id="meter-${index}" class="input-tabel" 
+                               value="${row["Catat Meter Saat ini"] || ""}" placeholder="...">
+                    </td>
+                    <td>
+                        <input type="number" id="bayar-${index}" class="input-tabel" 
+                               value="${row["Bayar"] || ""}" placeholder="Rp..."
+                               ${isLunas ? 'disabled' : ''}>
+                    </td>
+                    <td class="${isLunas ? 'status-lunas' : 'status-belum'}">${status}</td>
+                    <td>
+                        <button class="btn-simpan" onclick="simpanBaris(${index})">Simpan</button>
+                    </td>
+                </tr>
+            `;
+        });
+    }
+
+    // Fungsi Simpan (Update data di memori)
+    function simpanBaris(index) {
+        const meterBaru = document.getElementById(`meter-${index}`).value;
+        const uangBayar = document.getElementById(`bayar-${index}`).value;
+
+        // Update data global
+        globalData[index]["Catat Meter Saat ini"] = meterBaru;
+        globalData[index]["Bayar"] = uangBayar;
+        
+        // Jika uang bayar diisi, otomatis set jadi sudah bayar (opsional)
+        if(uangBayar > 0) {
+            globalData[index]["Status"] = "Sudah Bayar";
+        }
+
+        alert("Data " + globalData[index]["Konsumen"] + " berhasil diperbarui!");
+        tampilkanData(globalData);
+    }
+
+    // Filter Cari
+    function filterTabel() {
+        const keyword = document.getElementById('cari').value.toLowerCase();
+        const hasil = globalData.filter(item => 
+            (item["Konsumen"] && item["Konsumen"].toLowerCase().includes(keyword)) ||
+            (item["No"] && item["No"].toString().includes(keyword))
+        );
+        tampilkanData(hasil);
+    }
+
+    // Export CSV
+    function exportCSV() {
+        if(globalData.length === 0) return;
+        const csv = Papa.unparse(globalData);
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const link = document.createElement("a");
+        link.setAttribute("href", URL.createObjectURL(blob));
+        link.setAttribute("download", "Laporan_TirtoLanggeng_Terbaru.csv");
+        link.click();
+    }
+</script>
+
+</body>
+</html>
